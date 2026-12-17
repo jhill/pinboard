@@ -102,6 +102,22 @@ export const urlPins = (text: string): Pin[] =>
       return { href, label: gh ? `${gh[1]} ${gh[2] === 'pull' ? 'PR' : 'issue'} #${gh[3]}` : href.slice(8) }
     })
 
+// The board in one line, for where the pane can't be drawn; undefined for an empty board
+export function statusLine(board: Board): string | undefined {
+  const open = board.todos.filter(t => !t.isDone)
+  const active = board.todos.find(t => t.isActive)
+  const parts = [
+    board.decisions.length > 0 && `? ${board.decisions.length} to decide`,
+    active && `▸ ${active.text}`,
+    board.todos.length > 0 && `${board.todos.length - open.length}/${board.todos.length} done`,
+  ].filter(Boolean)
+  return parts.length ? 'Pinboard: ' + parts.join(' · ') : undefined
+}
+
+// A Remote Control client draws no pane, but it is sent the status line
+const showStatus = async ($: EngineInterface) =>
+  $.ui.status(statusLine({ todos: await read($, todos), decisions: await read($, decisions) }))
+
 const isEmpty = async ($: EngineInterface) =>
   (await read($, decisions)).length + (await read($, todos)).length + (await read($, links)).length === 0
 
@@ -118,6 +134,7 @@ export const register: Register = on => {
     await $.tool.register({ name: 'update', description: DESCRIPTION, inputSchema: SCHEMA })
     // Todos parsed from replies by older versions have no id; the tool can't reach them
     await update($, todos, old => old.filter(t => typeof t.id === 'string'))
+    await showStatus($)
     return next(e)
   })
 
@@ -157,6 +174,7 @@ export const register: Register = on => {
       await update($, todos, () => board.todos)
       await update($, decisions, () => board.decisions)
     })
+    await showStatus($)
     return { result: describeBoard(board) }
   })
 

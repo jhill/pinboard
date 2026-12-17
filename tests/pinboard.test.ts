@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { applyUpdate, asksUser, describeBoard, urlPins } from '../hooks/register'
+import { applyUpdate, asksUser, describeBoard, statusLine, urlPins } from '../hooks/register'
 
 const SURFACES = ['terminal', 'desktop'] as const
 const TOOL = 'mcp__pinboard__update'
@@ -198,5 +198,19 @@ describe('session', () => {
     // Nowhere to draw: text, with the reason
     placed = { isPlaced: false, reason: 'no-surface' }
     expect((await run('composer')).text).toContain('no-surface')
+  })
+
+  test('the status line carries the board in one line, and clears when it empties', async ($, on) => {
+    const shown: (string | undefined)[] = []
+    on('ui.open', () => ({ value: { isPlaced: true } }))
+    on('ui.status', (_$, e) => {
+      shown.push(e.text)
+      return { value: undefined }
+    })
+    expect(statusLine({ todos: [], decisions: [] })).toBeUndefined()
+    await $.tool.call({ tool: TOOL, add_todos: ['Write it', 'Test it'], start_todo: 't1', open_decisions: ['Which owner?'] })
+    expect(shown.at(-1)).toBe('Pinboard: ? 1 to decide · ▸ Write it · 0/2 done')
+    await $.tool.call({ tool: TOOL, remove_todos: ['t1', 't2'], decide: [{ id: 'd1', answer: 'me' }] })
+    expect(shown.at(-1)).toBeUndefined()
   })
 })
